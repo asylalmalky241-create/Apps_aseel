@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#124a58">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>لعبة اللؤلؤ – الذاكرة</title>
+<style>
+:root{--bg:#f4ecd8;--bg2:#e6d6ae;--ink:#10303f;--card:#1c6e7d;--card2:#124a58;--face:#fffaf0;--gold:#c8942a;--ok:#2e9e6b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#071c28;--bg2:#0d3042;--ink:#f3ecd9;--card:#1c6e7d;--card2:#0f4452;--face:#fff6e2;--gold:#e8c26a;--ok:#4cc790}}
+:root[data-theme="dark"]{--bg:#071c28;--bg2:#0d3042;--ink:#f3ecd9;--card:#1c6e7d;--card2:#0f4452;--face:#fff6e2;--gold:#e8c26a;--ok:#4cc790}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg));color:var(--ink);font-family:system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:460px;padding:20px 16px 28px}
+h1{font-size:2rem;font-weight:800;margin:4px 0 2px;text-align:center}
+.sub{text-align:center;margin:0 0 16px;opacity:.8}
+.bar{display:flex;gap:8px;justify-content:space-between;margin-bottom:14px}
+.stat{flex:1;background:var(--bg2);border-radius:14px;padding:8px 6px;text-align:center;font-size:.85rem}
+.stat b{display:block;font-size:1.35rem;color:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;perspective:900px}
+.c{aspect-ratio:1;border:0;padding:0;background:none;position:relative;cursor:pointer;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+.c.on{transform:rotateY(180deg)}
+.c:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:16px}
+.f,.b{position:absolute;inset:0;border-radius:16px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
+.b{background:linear-gradient(145deg,var(--card),var(--card2));box-shadow:0 4px 0 #0a2f3a;font-size:1.6rem;color:var(--gold)}
+.b::after{content:"";width:34%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#e9dfc8 55%,#b9aa86);box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.f{background:var(--face);transform:rotateY(180deg);font-size:2.3rem;box-shadow:0 4px 0 var(--gold)}
+.c.done .f{background:#d9f3e4;box-shadow:0 4px 0 var(--ok)}
+.c.done{animation:pop .4s ease}
+@keyframes pop{50%{scale:1.08}}
+button.reset{display:block;margin:18px auto 0;font:inherit;font-weight:700;background:var(--gold);color:#10303f;border:0;border-radius:999px;padding:12px 28px;cursor:pointer}
+.win{position:fixed;inset:0;background:rgba(7,28,40,.82);display:none;align-items:center;justify-content:center;padding:24px;z-index:5}
+.win.show{display:flex}
+.box{background:var(--bg);color:var(--ink);border-radius:24px;padding:28px 24px;text-align:center;max-width:340px;width:100%}
+.box .big{font-size:3.2rem}
+.box h2{margin:6px 0}
+@media (prefers-reduced-motion:reduce){.c,.c.done{transition:none;animation:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>🐚 لعبة اللؤلؤ</h1>
+<p class="sub">اقلب الأصداف وجد كل زوج متشابه</p>
+<div class="bar">
+<div class="stat">الحركات<b id="mv">0</b></div>
+<div class="stat">الوقت<b id="tm">0</b></div>
+<div class="stat">أفضل نتيجة<b id="bs">–</b></div>
+</div>
+<div class="grid" id="g"></div>
+<button class="reset" id="rs">لعبة جديدة</button>
+</main>
+<div class="win" id="w"><div class="box"><div class="big">🎉</div><h2>مبروك، خلصتها!</h2><p id="wt"></p><button class="reset" id="again">العب مرة ثانية</button></div></div>
+<script>
+const E=['🐠','🦀','🐙','🐢','🐬','🦑','🪸','⭐'];
+const g=document.getElementById('g'),mv=document.getElementById('mv'),tm=document.getElementById('tm'),bs=document.getElementById('bs'),w=document.getElementById('w');
+let first=null,lock=false,moves=0,found=0,t0=0,timer=null;
+function best(){try{return +localStorage.getItem('pearl-best')||0}catch(e){return 0}}
+function saveBest(v){try{localStorage.setItem('pearl-best',v)}catch(e){}}
+function showBest(){const b=best();bs.textContent=b||'–'}
+function start(){
+clearInterval(timer);timer=null;first=null;lock=false;moves=0;found=0;mv.textContent=0;tm.textContent=0;w.classList.remove('show');showBest();
+const d=[...E,...E].sort(()=>Math.random()-.5);
+g.innerHTML='';
+d.forEach(e=>{const b=document.createElement('button');b.className='c';b.dataset.e=e;b.setAttribute('aria-label','بطاقة');b.innerHTML='<span class="b"></span><span class="f">'+e+'</span>';b.onclick=()=>flip(b);g.appendChild(b)});
+}
+function flip(c){
+if(lock||c.classList.contains('on'))return;
+if(!timer){t0=Date.now();timer=setInterval(()=>tm.textContent=Math.floor((Date.now()-t0)/1000),500)}
+c.classList.add('on');
+if(!first){first=c;return}
+moves++;mv.textContent=moves;
+if(first.dataset.e===c.dataset.e){
+first.classList.add('done');c.classList.add('done');first=null;found++;
+if(found===E.length)finish();
+}else{
+lock=true;const a=first;first=null;
+setTimeout(()=>{a.classList.remove('on');c.classList.remove('on');lock=false},800);
+}}
+function finish(){
+clearInterval(timer);const s=Math.floor((Date.now()-t0)/1000),b=best();
+let msg='أنهيتها في '+moves+' حركة و '+s+' ثانية.';
+if(!b||moves<b){saveBest(moves);msg+=' هذا رقم قياسي جديد! 🏆'}
+document.getElementById('wt').textContent=msg;showBest();
+setTimeout(()=>w.classList.add('show'),600);
+}
+document.getElementById('rs').onclick=start;
+document.getElementById('again').onclick=start;
+start();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
